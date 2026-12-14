@@ -1,13 +1,18 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Text;
 using TMPro;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
+public static class SessionMemory
+{
+    public static string JwtToken { get; private set; }
+    public static void SetToken(string token) => JwtToken = token;
+    public static void Clear() => JwtToken = null;
+}
 public class AuthManager : MonoBehaviour
 {
     [Header("Backend Spring boot")]
@@ -24,6 +29,7 @@ public class AuthManager : MonoBehaviour
     [SerializeField] private TMP_Text submitButtonText;
     [SerializeField] private Button toggleModeButton;
     [SerializeField] private TMP_Text toggleButtonText;
+    [SerializeField] private GameObject messageCard;
 
     private bool isRegisterMode = false;
 
@@ -36,7 +42,7 @@ public class AuthManager : MonoBehaviour
     }
 
     [Serializable]
-    private class AuthResponse 
+    private class AuthResponse
     {
         public string token;
     }
@@ -44,7 +50,8 @@ public class AuthManager : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
-        feedbackText.text = "";
+        SetFeedback(string.Empty);
+        messageCard.SetActive(!string.IsNullOrEmpty(feedbackText.text));
         submitButton.onClick.AddListener(OnSubmitClicked);
         toggleModeButton.onClick.AddListener(OnToggleClicked);
         UpdateFormUI();
@@ -53,7 +60,7 @@ public class AuthManager : MonoBehaviour
     private void OnToggleClicked()
     {
         isRegisterMode = !isRegisterMode;
-        feedbackText.text = "";
+        SetFeedback(string.Empty);
         UpdateFormUI();
     }
 
@@ -67,24 +74,24 @@ public class AuthManager : MonoBehaviour
 
     private void OnSubmitClicked()
     {
-        feedbackText.text = "";
+        SetFeedback(string.Empty);
 
         string user = usernameInput.text.Trim();
         string email = emailInput.text;
         string pswd = passwordInput.text.Trim();
 
-        if (string.IsNullOrEmpty(user)||string.IsNullOrEmpty(pswd) 
+        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pswd)
             || isRegisterMode && string.IsNullOrEmpty(email))
         {
-            feedbackText.text = "Completa todos los campos obligatorios.";
+            SetFeedback("Completa todos los campos obligatorios.");
             return;
         }
 
         string endpoint = isRegisterMode ? $"{backUrl}/register" : $"{backUrl}/login";
-        var payload = new AuthRequest 
+        var payload = new AuthRequest
         {
             username = user,
-            email =  isRegisterMode ? email : null,
+            email = isRegisterMode ? email : null,
             password = pswd
         };
 
@@ -110,28 +117,43 @@ public class AuthManager : MonoBehaviour
 
 
 
-        if(request.result == UnityWebRequest.Result.Success && request.responseCode == 200)
+        if (request.result == UnityWebRequest.Result.Success && request.responseCode == 200)
         {
             AuthResponse data = JsonUtility.FromJson<AuthResponse>(request.downloadHandler.text);
-            if(data != null && !string.IsNullOrEmpty(data.token))
+            if (data != null && !string.IsNullOrEmpty(data.token))
             {
                 SessionMemory.SetToken(data.token);
                 SceneManager.LoadScene(mainMenuSceneName);
             }
             else
             {
-                feedbackText.text = "Respuesta inválida del servidor (sin token).";
+                SetFeedback("Respuesta inválida del servidor (sin token).");
+
+
             }
-            else if (request.result == UnityWebRequest.Result.ConnectionError)
-            {
-                feedbackText.text = "No se pudo conectar con el servidor. Revisa la conexión.";
-            }
-            else
-            {
-                feedbackText.text = isRegisterMode
-                ? "No se pudo completar el registro. Revisa los datos."
-                : "Usuario o contraseña incorrectos.";
-            }
+        }
+        else if (request.result == UnityWebRequest.Result.ConnectionError)
+        {
+            SetFeedback("No se pudo conectar con el servidor. Revisa la conexión.");
+        }
+        else
+        {
+            SetFeedback(isRegisterMode
+            ? "No se pudo completar el registro. Revisa los datos."
+            : "Usuario o contraseña incorrectos.");
+
+
+        }
+    }
+
+    private void SetFeedback(string message)
+    {
+        bool hasMessage = !string.IsNullOrEmpty(message);
+        feedbackText.text = hasMessage ? message : string.Empty;
+
+        if (messageCard != null)
+        {
+            messageCard.SetActive(hasMessage);
         }
     }
 }

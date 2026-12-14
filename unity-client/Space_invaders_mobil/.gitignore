@@ -85,6 +85,9 @@ mono_crash.*
 *.unitypackage.meta
 *.app
 
+# Burst debug information generated during builds
+/*_BurstDebugInformation_DoNotShip/
+
 # Crashlytics generated file
 crashlytics-build.properties
 
